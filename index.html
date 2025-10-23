@@ -1,0 +1,291 @@
+
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>🌿 Virtual Herbal Garden — AYUSH Medicinal Plants</title>
+  <meta name="description" content="Interactive Virtual Herbal Garden showcasing AYUSH medicinal plants, identification, uses, cultivation and images. Perfect for a hackathon demo in VSCode." />
+  <style>
+    :root{
+      --bg:#f6fbf6; --card:#ffffff; --accent:#2f7a3e; --muted:#6b7280; --glass: rgba(255,255,255,0.7);
+      --maxw:1100px;
+    }
+    *{box-sizing:border-box}
+    body{font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; margin:0; background:linear-gradient(180deg,#eef7ee 0%, #f6fbf6 100%); color:#073019}
+    header{background:linear-gradient(90deg, rgba(47,122,62,0.95), rgba(40,100,52,0.95)); color:white; padding:28px 20px;}
+    .container{max-width:var(--maxw); margin:20px auto; padding:0 16px}
+    .hero{display:flex; gap:18px; align-items:center; justify-content:space-between}
+    .hero h1{margin:0; font-size:28px}
+    .hero p{margin:6px 0 0; color:rgba(255,255,255,0.92)}
+    .search-row{display:flex; gap:12px; margin:18px 0; align-items:center}
+    .search-row input, .search-row select{padding:10px 12px; border-radius:10px; border:1px solid rgba(0,0,0,0.08); min-width:180px}
+    .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px}
+    .card{background:var(--card); border-radius:14px; padding:12px; box-shadow: 0 6px 18px rgba(11,18,12,0.06); display:flex; flex-direction:column; gap:10px}
+    .thumb{width:100%; aspect-ratio:16/10; object-fit:cover; border-radius:10px}
+    .tags{display:flex; gap:8px; flex-wrap:wrap}
+    .tag{background:var(--glass); padding:6px 8px; border-radius:999px; font-size:12px; color:var(--muted)}
+    .btn{background:var(--accent); color:white; padding:8px 12px; border-radius:8px; border:0; cursor:pointer}
+    .small{font-size:13px; color:var(--muted)}
+    footer{max-width:var(--maxw); margin:28px auto; padding:16px; color:var(--muted); text-align:center}
+    /* modal */
+    .modal-bg{position:fixed; inset:0; background:rgba(0,0,0,0.45); display:none; align-items:center; justify-content:center; padding:20px}
+    .modal{background:var(--card); width:100%; max-width:900px; border-radius:12px; overflow:auto; max-height:90vh; padding:20px}
+    .modal .grid-2{display:grid; grid-template-columns: 1fr 1fr; gap:12px}
+    .meta{display:flex; gap:8px; align-items:center}
+    .pill{background:#eefaf0; color:var(--accent); padding:6px 10px; border-radius:999px; font-weight:600}
+    code{background:#f0f6f0;padding:4px 6px;border-radius:6px;font-family:monospace}
+    /* responsive */
+    @media (max-width:720px){.hero{flex-direction:column;align-items:flex-start}.modal .grid-2{grid-template-columns:1fr}}
+    /* small neat extras */
+    .controls{display:flex; gap:8px; flex-wrap:wrap}
+    .download{background:transparent; border:1px dashed rgba(0,0,0,0.08); padding:8px 10px; border-radius:8px; cursor:pointer}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container hero">
+      <div>
+        <h1>🌿 Virtual Herbal Garden — AYUSH Medicinal Plants</h1>
+        <p>Create, explore, and learn: plant profiles, identification, medicinal properties, uses, and cultivation steps — built for a hackathon demo in VSCode.</p>
+      </div>
+      <div style="text-align:right">
+        <div class="pill">Team: 4 • Website (HTML / CSS / JS)</div>
+        <div style="height:8px"></div>
+        <small>Demo-ready: open in VSCode & use Live Server</small>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="search-row">
+      <input id="q" placeholder="Search plants, properties, uses (e.g. 'anti-inflammatory')" />
+      <select id="filterFamily"><option value="all">All families</option></select>
+      <select id="filterType"><option value="all">All uses</option></select>
+      <button id="clear" class="download">Clear</button>
+      <div style="margin-left:auto" class="controls">
+        <button id="exportJson" class="download">Export JSON</button>
+        <button id="addPlantBtn" class="btn">+ Add Plant</button>
+      </div>
+    </div>
+
+    <section id="grid" class="grid" aria-live="polite"></section>
+  </main>
+
+  <div id="modalBg" class="modal-bg" role="dialog" aria-hidden="true">
+    <article class="modal">
+      <button id="closeModal" style="float:right" class="download">Close</button>
+      <div id="modalContent"></div>
+    </article>
+  </div>
+
+  <footer>
+    <small>Made for hackathon • Open-source demo • Data & images credited to public sources (Unsplash / Wikimedia)</small>
+  </footer>
+
+  <script>
+    // ===== Sample plant database (expandable) =====
+    const plantData = [
+      {
+        id: 'tulsi',
+        name: 'Tulsi',
+        scientific: 'Ocimum sanctum',
+        family: 'Lamiaceae',
+        useTypes: ['Immunity', 'Respiratory', 'Stress-relief'],
+        benefits: ['Boosts immunity', 'Relieves cold & cough', 'Reduces stress'],
+        cultivation: 'Well-drained soil, Full sun, Moderate water. Harvest leaves after 6–8 weeks. Shade-tolerant seedlings in hot regions.',
+        identification: 'Aromatic green leaves, small purple or white flowers, strong clove-like scent. Opposite leaf arrangement.',
+        image: 'https://upload.wikimedia.org/wikipedia/commons/7/73/Tulsi_leaves.jpg',
+        uses: 'Tea, syrup, poultice; commonly used in home remedies for cough and cold.',
+      },
+      {
+        id: 'neem',
+        name: 'Neem',
+        scientific: 'Azadirachta indica',
+        family: 'Meliaceae',
+        useTypes: ['Antiseptic', 'Skin', 'Anti-parasitic'],
+        benefits: ['Antibacterial', 'Antifungal', 'Used for skin infections'],
+        cultivation: 'Tropical tree: deep, well-drained soil, full sun. Drought tolerant once established.',
+        identification: 'Pinnate leaves, serrated leaflets, small white flowers and yellow fruit (neem seeds).',
+        image: 'https://upload.wikimedia.org/wikipedia/commons/6/69/Neem_leaves_%26_flowers.jpg',
+        uses: 'Oil, paste, leaf decoction for external application; agricultural pest control (biopesticide).',
+      },
+      {
+        id: 'aloe',
+        name: 'Aloe Vera',
+        scientific: 'Aloe barbadensis miller',
+        family: 'Asphodelaceae',
+        useTypes: ['Skin', 'Digestive', 'Wound-healing'],
+        benefits: ['Soothes burns', 'Aids skin hydration', 'Digestive support when processed properly'],
+        cultivation: 'Well-draining sandy soil, minimal water, bright indirect sunlight; propagate with offsets.',
+        identification: 'Thick succulent leaves with gel inside; toothed margins on some species.',
+        image: 'https://upload.wikimedia.org/wikipedia/commons/9/9f/Aloe_vera_flower.jpg',
+        uses: 'Topical gel for burns, cosmetic ingredient, some internal uses in processed form.',
+      },
+      {
+        id: 'ashwagandha',
+        name: 'Ashwagandha',
+        scientific: 'Withania somnifera',
+        family: 'Solanaceae',
+        useTypes: ['Adaptogen', 'Stress-relief', 'Energy'],
+        benefits: ['Adaptogenic', 'May reduce stress and anxiety'],
+        cultivation: 'Dry, sandy soils; full sun; midday watering in dry months. Roots harvested for medicinal use.',
+        identification: 'Shrub with simple leaves and yellow-green flowers; red/orange berry fruit when mature.',
+        image: 'https://upload.wikimedia.org/wikipedia/commons/1/18/Withania_somnifera_%28Ashwagandha%29.JPG',
+        uses: 'Root powder, decoctions used traditionally as an adaptogen and tonic.',
+      },
+      {
+        id: 'giloy',
+        name: 'Giloy',
+        scientific: 'Tinospora cordifolia',
+        family: 'Menispermaceae',
+        useTypes: ['Immunity', 'Anti-pyretic'],
+        benefits: ['Immune-modulating', 'Used to manage fever'],
+        cultivation: 'Climbing shrub — grow on support, partial shade, moderate water.',
+        identification: 'Heart-shaped leaves, long climbing stems, characteristic bitter taste.',
+        image: 'https://upload.wikimedia.org/wikipedia/commons/6/68/Tinospora_cordifolia.jpg',
+        uses: 'Stem decoction, syrup; popular in traditional Ayurveda preparations.',
+      }
+    ];
+
+    // ===== Helper / Render functions =====
+    const grid = document.getElementById('grid');
+    const q = document.getElementById('q');
+    const filterFamily = document.getElementById('filterFamily');
+    const filterType = document.getElementById('filterType');
+    const modalBg = document.getElementById('modalBg');
+    const modalContent = document.getElementById('modalContent');
+
+    // populate filters dynamically
+    function populateFilters(){
+      const families = Array.from(new Set(plantData.map(p => p.family))).sort();
+      families.forEach(f => filterFamily.insertAdjacentHTML('beforeend', `<option value="${f}">${f}</option>`));
+      const types = Array.from(new Set(plantData.flatMap(p => p.useTypes))).sort();
+      types.forEach(t => filterType.insertAdjacentHTML('beforeend', `<option value="${t}">${t}</option>`));
+    }
+
+    function cardFor(p){
+      return `
+        <article class="card" data-id="${p.id}">
+          <img class="thumb" src="${p.image}" alt="${p.name} photo" loading="lazy" />
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center">
+              <h3 style="margin:0">${p.name}</h3>
+              <small class="small">${p.scientific}</small>
+            </div>
+            <p class="small">${p.identification.slice(0,120)}${p.identification.length>120? '...':''}</p>
+            <div class="tags">${p.useTypes.map(t=>`<span class="tag">${t}</span>`).join('')}</div>
+            <div style="display:flex; gap:8px; margin-top:8px; align-items:center">
+              <button class="btn" data-id="${p.id}">View</button>
+              <button class="download" data-quick="${p.id}">Quick Facts</button>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderList(list = plantData){
+      grid.innerHTML = list.map(cardFor).join('\n') || '<p style="grid-column:1/-1">No plants match your search.</p>';
+      // attach listeners
+      document.querySelectorAll('.card .btn').forEach(b => b.onclick = e => openModal(findById(e.target.dataset.id)));
+      document.querySelectorAll('.card .download').forEach(b => b.onclick = e => quickFacts(e.target.dataset.quick));
+    }
+
+    function findById(id){ return plantData.find(p => p.id === id); }
+
+    function openModal(p){
+      if(!p) return;
+      modalContent.innerHTML = `
+        <div style="display:flex; gap:12px; align-items:flex-start">
+          <img src="${p.image}" alt="${p.name}" style="width:220px; height:150px; object-fit:cover; border-radius:10px" />
+          <div>
+            <h2 style="margin:0">${p.name} <small style="font-size:14px;color:var(--muted);">${p.scientific}</small></h2>
+            <div class="meta" style="margin-top:8px">
+              <span class="pill">${p.family}</span>
+              ${p.useTypes.map(t=>`<span class="tag">${t}</span>`).join('')}
+            </div>
+            <p style="margin-top:10px">${p.identification}</p>
+          </div>
+        </div>
+        <div style="margin-top:14px" class="grid-2">
+          <div>
+            <h4>Medicinal Properties</h4>
+            <ul>${p.benefits.map(b=>`<li>${b}</li>`).join('')}</ul>
+            <h4>Common Uses</h4>
+            <p>${p.uses}</p>
+          </div>
+          <div>
+            <h4>Cultivation & Care</h4>
+            <p>${p.cultivation}</p>
+            <h4>How to identify</h4>
+            <p>${p.identification}</p>
+            <h4>Quick commands</h4>
+            <p><code>id:${p.id}</code> • Use the "Export JSON" to download this data for reports.</p>
+          </div>
+        </div>
+      `;
+      modalBg.style.display = 'flex'; modalBg.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeModal(){ modalBg.style.display='none'; modalBg.setAttribute('aria-hidden','true'); }
+    document.getElementById('closeModal').onclick = closeModal;
+    modalBg.onclick = e => { if(e.target === modalBg) closeModal(); }
+
+    function quickFacts(id){
+      const p = findById(id);
+      alert(`${p.name} ( ${p.scientific} )\n\nBenefits:\n- ${p.benefits.join('\n- ')}\n\nUses: ${p.uses}`)
+    }
+
+    // ===== Search and filter =====
+    function applyFilters(){
+      const qv = q.value.trim().toLowerCase();
+      const fam = filterFamily.value;
+      const typ = filterType.value;
+      let list = plantData.filter(p => {
+        const text = (p.name + ' ' + p.scientific + ' ' + p.identification + ' ' + p.benefits.join(' ') + ' ' + p.uses + ' ' + p.useTypes.join(' ')).toLowerCase();
+        if(qv && !text.includes(qv)) return false;
+        if(fam !== 'all' && p.family !== fam) return false;
+        if(typ !== 'all' && !p.useTypes.includes(typ)) return false;
+        return true;
+      });
+      renderList(list);
+    }
+
+    q.oninput = applyFilters;
+    filterFamily.onchange = applyFilters;
+    filterType.onchange = applyFilters;
+    document.getElementById('clear').onclick = () => { q.value=''; filterFamily.value='all'; filterType.value='all'; applyFilters(); }
+
+    // ===== Export / Add plant (simple demo) =====
+    document.getElementById('exportJson').onclick = () => {
+      const blob = new Blob([JSON.stringify(plantData, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'plants.json'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    }
+
+    document.getElementById('addPlantBtn').onclick = () => {
+      const id = prompt('Enter short id (no spaces) for the new plant (e.g. myplant)');
+      if(!id) return;
+      const name = prompt('Plant name'); if(!name) return;
+      const sci = prompt('Scientific name') || '';
+      const img = prompt('Image URL (or leave blank for placeholder)') || 'https://via.placeholder.com/400x300?text=Plant';
+      const newPlant = {id, name, scientific: sci, family: 'Unknown', useTypes:['Unknown'], benefits:['TBD'], cultivation:'TBD', identification:'TBD', image:img, uses:'TBD'};
+      plantData.push(newPlant); populateFilters(); applyFilters();
+      alert('Plant added to local demo dataset. (This does not persist after page reload unless you export JSON)');
+    }
+
+    // init
+    populateFilters(); renderList();
+
+    // For hackathon: keyboard shortcuts for demo
+    window.addEventListener('keydown', (e)=>{
+      if(e.key === 'f' && (e.ctrlKey||e.metaKey)){ e.preventDefault(); q.focus(); }
+      if(e.key === 'Escape') closeModal();
+    });
+
+    // ===== Notes for students (shown in console) =====
+    console.log('Virtual Herbal Garden demo loaded. Tip: open in VSCode and use "Live Server" extension to preview (Right click > Open with Live Server).');
+  </script>
+</body>
+</html>
